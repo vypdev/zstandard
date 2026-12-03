@@ -1,3 +1,16 @@
+## 1.6.0 - Validate complete minor release flow
+
+- Fix missing Zstandard streaming FFI symbols on Apple platforms by discovering native sources during CocoaPods installation and retaining the symbols for static links (#193, #194).
+- Restore Android CI emulator startup on runners without KVM by opting in to TCG only for the emulator process (#194).
+- Revalidate the federated release across Android, iOS, Linux, macOS, Windows, Web and CLI.
+- Rebuild and verify the distributed WebAssembly assets and native CLI libraries from reviewed source.
+- Public APIs and minimum SDK requirements remain unchanged: Dart ^3.12.0 and Flutter >=3.44.0. Validation uses Flutter 3.47.2.
+
+## Unreleased
+
+- Fix missing iOS CocoaPods FFI symbols by preparing native sources before source discovery and retaining streaming/error entry points in static Apple builds (issue #193).
+- Add clean-install CocoaPods Release linkage coverage and Apple runtime symbol/fixture regressions.
+
 ## 1.5.6 - Release patch fix versioned SwiftPM resolution 188
 
 - Fix SwiftPM resolution of the native package through immutable exact-version dependencies by removing unsafe linker flags (issue #188, PR #189).

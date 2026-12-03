@@ -35,6 +35,7 @@ int main(void) {
     LOAD(ZSTD_decompress);
     LOAD(ZSTD_compressBound);
     LOAD(ZSTD_isError);
+    LOAD(ZSTD_getErrorName);
     LOAD(ZSTD_getFrameContentSize);
     LOAD(ZSTD_createDStream);
     LOAD(ZSTD_initDStream);
@@ -48,6 +49,7 @@ int main(void) {
     REQUIRE(ZSTD_compressBoundFn(sizeof(input)) <= sizeof(compressed));
     size_t size = ZSTD_compressFn(compressed, sizeof(compressed), input, sizeof(input), 3);
     REQUIRE(!ZSTD_isErrorFn(size));
+    REQUIRE(strlen(ZSTD_getErrorNameFn(0)) > 0);
     REQUIRE(ZSTD_getFrameContentSizeFn(compressed, size) == sizeof(input));
     REQUIRE(ZSTD_decompressFn(output, sizeof(output), compressed, size) == sizeof(input));
     REQUIRE(memcmp(input, output, sizeof(input)) == 0);
@@ -62,7 +64,7 @@ int main(void) {
     REQUIRE(source.pos == size && destination.pos == sizeof(input));
     REQUIRE(memcmp(input, output, sizeof(input)) == 0);
     REQUIRE(!ZSTD_isErrorFn(ZSTD_freeDStreamFn(stream)));
-    puts("All 10 FFI symbols survive Release dead stripping; one-shot and streaming roundtrips pass.");
+    puts("All 11 FFI symbols survive Release dead stripping; one-shot and streaming roundtrips pass.");
     return 0;
 }
 '''

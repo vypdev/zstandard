@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-// Call during SwiftPM plugin registration to link the Dart FFI entry points.
+// Call during Apple plugin registration to link the Dart FFI entry points.
 void ZstandardNativeRetainSymbols(void);
 
 #ifdef __cplusplus
