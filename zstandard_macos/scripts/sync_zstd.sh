@@ -39,10 +39,18 @@ if [[ -z "$SRC" || ! -d "$SRC" || ! -f "$SRC/zstd.h" ]]; then
   exit 1
 fi
 
+FFI_SRC="$(dirname "$SRC")/swiftpm"
+if [[ ! -f "$FFI_SRC/zstandard_ffi.c" || ! -f "$FFI_SRC/include/zstandard_ffi.h" ]]; then
+  echo "Error: native FFI symbol-retention shim not found in $FFI_SRC."
+  exit 1
+fi
+
 echo "Syncing zstd from $SRC -> $DEST"
 rm -rf "$DEST"
 mkdir -p "$DEST"
 rsync -a "$SRC/" "$DEST/"
+# Share the retained FFI entry points with SwiftPM without editing upstream zstd.
+cp "$FFI_SRC/zstandard_ffi.c" "$FFI_SRC/include/zstandard_ffi.h" "$DEST/"
 if [[ -f "$DEST/module.modulemap" ]]; then
   rm -f "$DEST/module.modulemap"
   echo "  Removed module.modulemap from macOS copy (not used by the pod)."
