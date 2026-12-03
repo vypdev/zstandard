@@ -117,7 +117,8 @@ if printf '%s\n' "$connected_devices" | awk -v serial="$device" \
 fi
 
 echo "Starting software Android emulator on port ${emulator_port}..."
-"$emulator_bin" \
+# Runners without KVM use -accel off, which requires an explicit TCG opt-in.
+ANDROID_I_WANT_MY_TCG=yes "$emulator_bin" \
   -port "$emulator_port" \
   -avd "$avd_name" \
   -no-window \

@@ -23,7 +23,11 @@ The Swift plugin sources live under the SwiftPM-standard paths:
 - `zstandard_macos/macos/zstandard_macos/Sources/zstandard_macos/`
 
 The CocoaPods podspecs point to those same Swift files, so the two dependency
-managers build the same plugin implementation.
+managers build the same plugin implementation. CocoaPods synchronizes the C
+sources while evaluating the podspec, before expanding `source_files`.
+Flutter installs plugins as local development pods, for which CocoaPods skips
+`prepare_command`; a build script alone runs too late to add C files to the
+generated project. The prepare command remains for downloaded pods.
 
 ## Swift Package Manager dependency
 
@@ -32,7 +36,7 @@ The iOS and macOS manifests depend on the repository-level SwiftPM facade:
 ```swift
 .package(
     url: "https://github.com/vypdev/zstandard.git",
-    exact: "1.5.0"
+    exact: "1.5.5"
 )
 ```
 
@@ -42,17 +46,51 @@ mutable branches are never used in a published manifest.
 
 The SwiftPM target deliberately excludes unsupported or unnecessary upstream
 directories and disables assembly for the Apple build. It also preserves the
-FFI entry points when release dead-code stripping is enabled. The public
+FFI entry points when release dead-code stripping is enabled. The product
+includes a project-owned C shim in `zstandard_native/src/swiftpm/`. Both Apple
+plugin registrations call `ZstandardNativeRetainSymbols`, pulling in a
+`used` table of eleven Dart FFI entry points, including streaming decompression
+and error reporting. CocoaPods copies that same shim alongside its generated
+sources and exposes its registration header. This also keeps symbols available
+when CocoaPods links a static library or static framework. SwiftPM version-based
+resolution remains compatible without `unsafeFlags`. The public
 headers in `zstandard_native/src/zstd/include/` are thin forwarding headers;
 the actual headers and all C implementation files remain in the canonical
 directory.
 
 SwiftPM links the C target statically into the application, so the Apple Dart
 bindings use `DynamicLibrary.process()` as a fallback. CocoaPods continues to
-load the embedded plugin framework. This distinction is covered by the
+load the embedded plugin framework when present, falling back to the process
+for static CocoaPods linkage. This distinction is covered by the
 native integration tests, not only by manifest parsing.
 
 ## Verification policy
+
+Run `python3 scripts/test_swiftpm_package.py` on macOS for the standalone
+regression. It creates an isolated local Git dependency with a semantic version
+tag, builds a consumer in Release with dead stripping, resolves every required
+symbol using `dlsym`, and exercises one-shot and streaming roundtrips. A local
+path or revision dependency alone would not detect the unsafe-flags regression.
+
+Run `python3 scripts/test_cocoapods_package.py` on macOS with the CocoaPods Ruby
+gem installed. It evaluates each podspec from a clean plugin copy, without
+running `prepare_command`, for workspace and package-config native sources.
+It uses CocoaPods' actual source and public-header lists, builds static and
+dynamic Release libraries, and runs the same symbol and roundtrip probe.
+
+## Troubleshooting missing FFI symbols
+
+If iOS reports `Failed to lookup symbol 'ZSTD_createDStream'`, confirm that
+`zstandard_native` is resolved by `flutter pub get`, then run `pod install`
+and rebuild the application. In a CocoaPods project, the generated pod must
+include the C files under `Classes/zstd/`, including `zstandard_ffi.c`.
+An older installation may contain only the Swift plugin because its source
+copy was created after CocoaPods had already enumerated the build inputs.
+For SwiftPM, reset Xcode's package caches after upgrading the plugin so the
+exact native package version is refreshed. Dart-side buffer changes cannot
+repair missing native symbols.
+
+## Apple application verification
 
 Every Apple change must be tested through both dependency managers on the
 ARM64 self-hosted macOS runner:

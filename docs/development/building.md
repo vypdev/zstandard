@@ -58,19 +58,20 @@ If you are developing or modifying a platform package’s native code:
 
 ### Android
 
-- The plugin builds the native library via `zstandard_android/zstd_build/CMakeLists.txt`, which compiles sources from `zstandard_native/src/zstd/` (resolved from the repo or pub cache).
+- The plugin builds the native library via `zstandard_android/zstd_build/CMakeLists.txt`. Gradle reads the consuming app or workspace's `.dart_tool/package_config.json`, resolves the exact `zstandard_native` file URI and passes its `src/zstd` path to CMake. The plugin and native package can both live in a versioned Pub cache outside the consuming app, including Windows paths with spaces.
 - The Android plugin uses Built-in Kotlin with AGP 9 and newer. The Android examples exercise this path with Flutter 3.47+.
 - Building the Android app (e.g. `flutter build apk` or running from Android Studio) triggers the native build via Gradle/CMake.
 - Ensure the NDK is installed and that `zstandard_native` is available (e.g. `flutter pub get` so the canonical `zstandard_native/src/zstd/` is resolved).
+- For an explicit source override, set the Gradle property `ZSTD_ROOT` (or its environment variable) to the directory containing `zstd.h`; direct CMake callers use `-DZSTD_ROOT=...`. Overrides take precedence. With no consumer package configuration, a direct repository build can use the sibling native package. A missing or invalid configured dependency fails rather than selecting a different cached package.
 
 ### iOS / macOS
 
 - The canonical source is **`zstandard_native/src/zstd/`**. Swift Package Manager consumes it through the repository-level `Package.swift`; the Apple plugin manifests link the shared `zstandard-native` product and do not carry a second C source tree.
-- CocoaPods only sees files inside the pod, so each podspec uses a **`prepare_command`** (at pod install) and a **script phase** (before headers at build time) to copy that directory into `zstandard_ios/ios/Classes/zstd/` and `zstandard_macos/macos/Classes/zstd/` respectively. No `pre_install` in the app Podfile is required.
+- CocoaPods only sees files inside the pod, so each podspec synchronizes that directory into `zstandard_ios/ios/Classes/zstd/` or `zstandard_macos/macos/Classes/zstd/` during evaluation, before CocoaPods enumerates its source files. Flutter uses local development pods, which skip `prepare_command`. A prepare command for downloaded pods and a build script phase also refresh the copies. No `pre_install` in the app Podfile is required.
 - The iOS and macOS generated copies are retained after the build and ignored by Git; this prevents cleanup phases from deleting files while Xcode is compiling them.
 - To build with Swift Package Manager, use Flutter 3.44 or newer and enable it with `flutter config --enable-swift-package-manager`. To build with CocoaPods, use `flutter config --no-enable-swift-package-manager`, run `pod install`, and then build the example app.
 - The checked-in Apple examples target iOS 15.0 and macOS 12.0, matching the minimum deployment targets enforced by the Flutter 3.47.2 SDK used in CI.
-- In SwiftPM mode the native target is statically linked into the app and Dart FFI resolves its symbols from the process. In CocoaPods mode the plugin framework is embedded and loaded by path.
+- Both managers retain the FFI symbols through plugin registration. Dart loads an embedded CocoaPods framework when present and otherwise resolves statically linked symbols from the process, including SwiftPM and static CocoaPods builds.
 
 The Apple workflows run the example applications through a matrix covering both
 dependency managers (`swiftpm` and `cocoapods`) and both native-source layouts
@@ -142,7 +143,7 @@ The compiled executable will still need the native library (e.g. .dylib, .dll, .
    bash zstandard_ios/scripts/sync_zstd.sh
    bash zstandard_macos/scripts/sync_zstd.sh
    ```
-   These copy `zstandard_native/src/zstd/` into each plugin’s ignored `Classes/zstd/` tree. The **podspecs** also run the same scripts: `prepare_command` at pod install and a script phase before headers at build time. Swift Package Manager does not use these generated trees.
+   These copy `zstandard_native/src/zstd/` and the shared FFI retention shim into each plugin’s ignored `Classes/zstd/` tree. The **podspecs** also run the scripts during evaluation, through `prepare_command` for downloaded pods, and before headers at build time. Swift Package Manager does not use these generated trees.
 
    The iOS and macOS podspecs keep their generated `Classes/zstd` directories after the build. Never commit or edit them.
 
