@@ -45,6 +45,7 @@ printf 'fixture\\n' > "$ANDROID_AVD_HOME/$name.avd/config.ini"
             adb_fixture = root / 'adb fixture'
             adb_fixture.write_text('''#!/bin/bash
 printf 'adb:%s\\n' "$*" >> "$TRACE"
+if [[ -n "${ANDROID_I_WANT_MY_TCG+x}" ]]; then printf 'adb inherited TCG\\n' >> "$TRACE"; fi
 if [[ "$1" == devices ]]; then
   printf 'List of devices attached\\n'
   if [[ "$SCENARIO" == occupied ]]; then printf 'emulator-5554\\toffline\\n'; fi
@@ -58,6 +59,7 @@ fi
             emulator_fixture = root / 'emulator fixture'
             emulator_fixture.write_text('''#!/bin/bash
 printf 'emulator\\n' >> "$TRACE"
+printf 'emulator TCG=%s args=%s\\n' "${ANDROID_I_WANT_MY_TCG:-unset}" "$*" >> "$TRACE"
 touch "$EMULATOR_STARTED"
 trap 'exit 0' TERM
 while true; do sleep 0.1; done
@@ -67,6 +69,7 @@ while true; do sleep 0.1; done
             env = os.environ.copy()
             env.pop('ANDROID_USER_HOME', None)
             env.pop('ANDROID_AVD_HOME', None)
+            env.pop('ANDROID_I_WANT_MY_TCG', None)
             env.update(HOME=str(root), ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk),
                        RUNNER_TEMP=str(root / 'runner temp'),
                        PATH=str(tools) + ':/usr/bin:/bin', TRACE=str(trace),
@@ -114,6 +117,10 @@ raise SystemExit(module.run_session(['bash',sys.argv[3],'true'],Path(sys.argv[2]
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn('different AVD', result.stderr)
         self.assertIn('\nemulator\n', trace)
+        launch = next(line for line in trace.splitlines() if line.startswith('emulator TCG='))
+        self.assertTrue(launch.startswith('emulator TCG=yes args='), launch)
+        self.assertTrue(launch.endswith(' -accel off'), launch)
+        self.assertNotIn('adb inherited TCG', trace)
         self.assertNotIn('emu kill', trace)
         self.assertNotIn('dumpsys', trace)
 
