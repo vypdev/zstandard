@@ -1,3 +1,8 @@
+## Unreleased
+
+- Fix missing iOS CocoaPods FFI symbols by preparing native sources before source discovery and retaining streaming/error entry points in static Apple builds (issue #193).
+- Add clean-install CocoaPods Release linkage coverage and Apple runtime symbol/fixture regressions.
+
 ## 1.5.6 - Release patch fix versioned SwiftPM resolution 188
 
 - Fix SwiftPM resolution of the native package through immutable exact-version dependencies by removing unsafe linker flags (issue #188, PR #189).

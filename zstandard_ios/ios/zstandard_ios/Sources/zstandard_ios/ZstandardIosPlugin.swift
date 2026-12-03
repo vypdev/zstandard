@@ -6,9 +6,7 @@ import zstandard_ffi
 
 public class ZstandardIosPlugin: NSObject, FlutterPlugin {
   public static func register(with registrar: FlutterPluginRegistrar) {
-    #if SWIFT_PACKAGE
     ZstandardNativeRetainSymbols()
-    #endif
     let channel = FlutterMethodChannel(name: "plugins.flutter.io/zstandard", binaryMessenger: registrar.messenger())
     let instance = ZstandardIosPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)

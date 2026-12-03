@@ -2,6 +2,13 @@
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
 # Run `pod lib lint zstandard_macos.podspec` to validate before publishing.
 #
+# Flutter installs this as a local development pod, whose prepare_command is
+# skipped. Generate the C sources before CocoaPods expands source_files.
+sync_script = File.expand_path('../scripts/sync_zstd.sh', __dir__)
+unless system('bash', sync_script, :out => $stderr)
+  raise 'Unable to prepare zstandard_macos native sources'
+end
+
 Pod::Spec.new do |s|
   s.cocoapods_version = '>= 1.11.0'  # for script_phase :before_headers
   s.name             = 'zstandard_macos'
@@ -21,10 +28,13 @@ Native Zstandard compression and bounded decompression for Flutter on macOS.
                        'Classes/zstd/common/*.c', 'Classes/zstd/common/*.h',
                        'Classes/zstd/compress/*.c', 'Classes/zstd/compress/*.h',
                        'Classes/zstd/decompress/*.c', 'Classes/zstd/decompress/*.h',
-                       'Classes/zstd/*.h'
-  s.private_header_files = 'Classes/zstd/**/*.h'
+                       'Classes/zstd/*.h', 'Classes/zstd/zstandard_ffi.c'
+  s.private_header_files = 'Classes/zstd/common/*.h', 'Classes/zstd/compress/*.h',
+                           'Classes/zstd/decompress/*.h', 'Classes/zstd/zdict.h',
+                           'Classes/zstd/zstd.h', 'Classes/zstd/zstd_errors.h'
+  s.public_header_files = 'Classes/zstd/zstandard_ffi.h'
 
-  # Run at pod install so Classes/zstd exists when CocoaPods globs source_files.
+  # Also support CocoaPods downloading this pod rather than using a local path.
   s.prepare_command = "bash '../scripts/sync_zstd.sh'"
 
   s.dependency 'FlutterMacOS'

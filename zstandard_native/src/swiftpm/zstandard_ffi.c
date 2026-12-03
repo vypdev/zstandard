@@ -10,6 +10,7 @@ static void (*const zstandard_ffi_symbols[])(void) = {
     (void (*)(void))ZSTD_decompress,
     (void (*)(void))ZSTD_compressBound,
     (void (*)(void))ZSTD_isError,
+    (void (*)(void))ZSTD_getErrorName,
     (void (*)(void))ZSTD_getFrameContentSize,
     (void (*)(void))ZSTD_createDStream,
     (void (*)(void))ZSTD_initDStream,

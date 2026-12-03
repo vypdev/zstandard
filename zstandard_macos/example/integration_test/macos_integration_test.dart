@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,55 @@ void main() {
 
     setUp(() {
       zstandard = ZstandardMacOS();
+    });
+
+    test('FFI streaming symbols and a size-less frame are available', () async {
+      final library = () {
+        try {
+          return DynamicLibrary.open(
+            'zstandard_macos.framework/zstandard_macos',
+          );
+        } on ArgumentError {
+          return DynamicLibrary.process();
+        }
+      }();
+      for (final symbol in [
+        'ZSTD_compress',
+        'ZSTD_decompress',
+        'ZSTD_compressBound',
+        'ZSTD_isError',
+        'ZSTD_getErrorName',
+        'ZSTD_getFrameContentSize',
+        'ZSTD_createDStream',
+        'ZSTD_initDStream',
+        'ZSTD_decompressStream',
+        'ZSTD_freeDStream',
+        'ZSTD_DStreamOutSize',
+      ]) {
+        expect(
+          library.providesSymbol(symbol),
+          isTrue,
+          reason: '$symbol missing',
+        );
+      }
+      // Independent zstd fixture: no content size, one final raw block.
+      final frame = Uint8List.fromList([
+        0x28,
+        0xb5,
+        0x2f,
+        0xfd,
+        0x00,
+        0x00,
+        0x29,
+        0x00,
+        0x00,
+        1,
+        2,
+        3,
+        4,
+        5,
+      ]);
+      expect(await zstandard.decompress(frame), [1, 2, 3, 4, 5]);
     });
 
     test('compress and decompress small data', () async {
